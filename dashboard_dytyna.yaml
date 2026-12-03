@@ -1,0 +1,70 @@
+# Дашборд для дитини. Створіть новий дашборд → ⋮ → «Редактор коду (Raw)» → вставте все нижче.
+title: Мій інтернет
+views:
+  - title: Інтернет
+    path: internet
+    icon: mdi:controller
+    cards:
+      - type: markdown
+        content: >-
+          {% set s = 'sensor.screen_time_status' %}
+          ## {{ states(s) }}
+
+          {{ state_attr(s, 'day_type') }}
+
+          ### Сьогодні залишилось: {{ state_attr(s, 'remaining_today') }}
+
+          Використано сьогодні: {{ state_attr(s, 'used_today') }}
+
+          {% if states('sensor.screen_time_session_remaining') not in ['unknown', 'unavailable'] %}
+          До перерви: {{ state_attr('sensor.screen_time_session_remaining', 'text') }}
+          {% endif %}
+
+          {% if state_attr(s, 'pause_until') %}
+          ⏸ Перерва до **{{ state_attr(s, 'pause_until') }}**
+          {% endif %}
+
+          ---
+
+          На тиждень залишилось: **{{ state_attr(s, 'remaining_week') }}**
+
+          Можна додати сьогодні: {{ state_attr(s, 'extra_available') }}
+
+          Нічна заборона: {{ state_attr(s, 'night') }}
+
+      - type: horizontal-stack
+        cards:
+          - type: button
+            name: Почати
+            icon: mdi:play-circle
+            icon_height: 64px
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.screen_time_start
+          - type: button
+            name: Пауза
+            icon: mdi:pause-circle
+            icon_height: 64px
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.screen_time_pause
+          - type: button
+            name: +30 хв
+            icon: mdi:timer-plus
+            icon_height: 64px
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.screen_time_extra
+              confirmation:
+                text: Додати 30 хв? Вони віднімуться від тижневого ліміту.
+
+      - type: entities
+        entities:
+          - entity: binary_sensor.screen_time_internet_open
+            name: ПК і приставка

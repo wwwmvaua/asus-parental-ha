@@ -1,0 +1,12 @@
+parent_bonus:
+  fields:
+    minutes:
+      required: true
+      example: 30
+      selector:
+        number:
+          min: -600
+          max: 600
+          step: 5
+          unit_of_measurement: хв
+end_pause:

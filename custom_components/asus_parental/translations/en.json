@@ -1,0 +1,73 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ASUS router (SSH)",
+        "data": {
+          "host": "Host",
+          "port": "SSH port",
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "child": {
+        "title": "Child and devices",
+        "data": {
+          "child_name": "Child name",
+          "devices": "Devices to control (PC, console)",
+          "notify_child": "Child notify service",
+          "notify_parent": "Parent notify service"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect over SSH.",
+      "no_devices": "No devices in the router's parental control list. Add them in the ASUS app first."
+    },
+    "abort": {
+      "already_configured": "Already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Rules",
+        "data": {
+          "child_name": "Child name",
+          "devices": "Devices to control (PC, console)",
+          "notify_child": "Child notify service",
+          "notify_parent": "Parent notify service",
+          "weekday_limit": "Weekday daily limit (min)",
+          "weekday_session": "Weekday max session (min, 0 = none)",
+          "weekday_pause": "Weekday break after session (min)",
+          "weekend_limit": "Weekend/holiday daily limit (min)",
+          "weekend_session": "Weekend/holiday max session (min)",
+          "weekend_pause": "Weekend/holiday break after session (min)",
+          "weekly_cap": "Weekly cap incl. extra time (min)",
+          "extra_step": "Extra button adds (min)",
+          "warn_minutes": "Warn before end (min)",
+          "night_start": "Night block from",
+          "night_end": "Night block until",
+          "holiday_mode": "Holiday mode now",
+          "holidays": "Holiday dates, one per line: 2026-12-24 - 2027-01-07"
+        }
+      }
+    }
+  },
+  "services": {
+    "parent_bonus": {
+      "name": "Parent bonus",
+      "description": "Add/remove minutes for today (also raises weekly cap).",
+      "fields": {
+        "minutes": {
+          "name": "Minutes",
+          "description": "Negative to remove."
+        }
+      }
+    },
+    "end_pause": {
+      "name": "End break",
+      "description": "End the forced break early."
+    }
+  }
+}
