@@ -120,10 +120,8 @@ sections:
           # доданий у застосунку ASUS, з'являється в HA за хвилину: допишіть його сюди.
           - entity: select.screen_time_device_7c10c9be0545
             name: ПК Коля
-          - entity: select.screen_time_device_124bf6e8f7ca
-            name: Телефон тата (S25 FE)
           - entity: binary_sensor.screen_time_internet_open
-            name: Інтернет на гаджетах «за таймером»
+            name: Інтернет зараз
 
   - type: grid
     cards:
