@@ -113,10 +113,11 @@ sections:
         icon: mdi:devices
       - type: entities
         entities:
-          - entity: select.screen_time_device_2866e336b4f7
-            name: PlayStation (Wi-Fi)
-          - entity: select.screen_time_device_2ccc44ab2cf0
-            name: PlayStation (кабель)
+          # Один рядок на кожен пристрій із батьківського контролю роутера
+          # (select.screen_time_device_<MAC без двокрапок>). Новий пристрій,
+          # доданий у застосунку ASUS, з'являється в HA за хвилину: допишіть його сюди.
+          - entity: select.screen_time_device_7c10c9be0545
+            name: ПК Коля
           - entity: select.screen_time_device_124bf6e8f7ca
             name: S25-FE
           - entity: binary_sensor.screen_time_internet_open
@@ -135,6 +136,9 @@ sections:
           {%- for d in w.days %}
           | {% if d.state == 'today' %}**▶ {{ d.name }} {{ d.date }}**{% else %}{{ d.name }} {{ d.date }}{% endif %} | {{ d.limit }}{% if d.extra %} +{{ d.extra }}{% endif %} | {{ d.used if d.state != 'future' else '—' }} | {% if d.state == 'past' %}{{ '💾 ' ~ d.saved if d.saved else '—' }}{% elif d.state == 'today' %}**{{ d.left }}**{% else %}{{ d.left }}{% endif %} |
           {%- endfor %}
+          {%- if w.untracked %}
+          | _до оновлення_ | | {{ w.untracked }} | |
+          {%- endif %}
 
           Використано {{ w.used }} з {{ w.cap }} · резерв {{ w.reserve }}
       - type: statistics-graph

@@ -82,6 +82,9 @@ cards:
       {%- for d in w.days %}
       | {% if d.state == 'today' %}**▶ {{ d.name }} {{ d.date }}**{% else %}{{ d.name }} {{ d.date }}{% endif %} | {{ d.limit }}{% if d.extra %} +{{ d.extra }}{% endif %} | {{ d.used if d.state != 'future' else '—' }} | {% if d.state == 'past' %}{{ '💾 ' ~ d.saved if d.saved else '—' }}{% elif d.state == 'today' %}**{{ d.left }}**{% else %}{{ d.left }}{% endif %} |
       {%- endfor %}
+      {%- if w.untracked %}
+      | _до оновлення_ | | {{ w.untracked }} | |
+      {%- endif %}
 
       💾 зекономлено в інші дні → **резерв для «+30 хв»: {{ w.reserve }}**
 

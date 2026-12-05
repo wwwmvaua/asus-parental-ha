@@ -13,7 +13,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .const import DAY_TEXT, STATUS_TEXT
-from .engine import ScreenTimeEngine, fmt
+from .engine import ScreenTimeEngine, fmt, fmt_short
 from .entity import EngineEntity
 
 
@@ -110,8 +110,11 @@ class WeekSensor(EngineEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         e = self.engine
+        # usage counted before per-day tracking existed (update mid-week)
+        untracked = e.c.week_used - sum(e.c.days_used.values())
         return {
             "days": e.week_days(),
+            "untracked": fmt_short(untracked) if untracked >= 60 else "",
             "cap": fmt(e.weekly_cap),
             "used": fmt(e.c.week_used),
             "remaining": fmt(e.weekly_remaining()),
