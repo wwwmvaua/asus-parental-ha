@@ -31,6 +31,8 @@ sections:
       - type: tile
         entity: switch.screen_time_force_block
         name: Примусове блокування
+        grid_options:
+          columns: full
         features:
           - type: toggle
       - type: button
