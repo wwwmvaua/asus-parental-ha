@@ -121,7 +121,7 @@ sections:
           - entity: select.screen_time_device_7c10c9be0545
             name: ПК Коля
           - entity: select.screen_time_device_124bf6e8f7ca
-            name: S25-FE
+            name: Телефон тата (S25 FE)
           - entity: binary_sensor.screen_time_internet_open
             name: Інтернет на гаджетах «за таймером»
 
