@@ -31,24 +31,16 @@
   "options": {
     "step": {
       "init": {
-        "title": "Rules",
+        "title": "Settings",
+        "description": "Time window, limits, holidays, warnings and per-device modes are set on the dashboard.",
         "data": {
           "child_name": "Child name",
-          "devices": "Devices to control (PC, console)",
-          "notify_child": "Child notify service",
+          "notify_child": "Child notify service (notify.mobile_app_...)",
           "notify_parent": "Parent notify service",
-          "weekday_limit": "Weekday daily limit (min)",
+          "warn_light": "Light that blinks before the internet goes off",
           "weekday_session": "Weekday max session (min, 0 = none)",
           "weekday_pause": "Weekday break after session (min)",
-          "weekend_limit": "Weekend/holiday daily limit (min)",
-          "weekend_session": "Weekend/holiday max session (min)",
-          "weekend_pause": "Weekend/holiday break after session (min)",
-          "weekly_cap": "Weekly cap incl. extra time (min)",
           "extra_step": "Extra button adds (min)",
-          "warn_minutes": "Warn before end (min)",
-          "night_start": "Night block from",
-          "night_end": "Night block until",
-          "holiday_mode": "Holiday mode now",
           "holidays": "Holiday dates, one per line: 2026-12-24 - 2027-01-07"
         }
       }

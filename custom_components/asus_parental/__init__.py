@@ -27,7 +27,15 @@ from .router import AsusParentalRouter, ParentalState, RouterError
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.SENSOR, Platform.BUTTON, Platform.BINARY_SENSOR]
+PLATFORMS = [
+    Platform.SENSOR,
+    Platform.BUTTON,
+    Platform.BINARY_SENSOR,
+    Platform.NUMBER,
+    Platform.SELECT,
+    Platform.SWITCH,
+    Platform.TIME,
+]
 
 
 class ParentalCoordinator(DataUpdateCoordinator[ParentalState]):

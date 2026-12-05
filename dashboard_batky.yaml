@@ -1,0 +1,159 @@
+# Вкладка для батьків (вигляд «Секції»). Видимість: лише адміністратор.
+# Дашборд → ✏ → ⋮ → «Редактор коду» → додайте цей вигляд у список `views:`.
+# Списки гаджетів (select.screen_time_device_*) залежать від пристроїв у роутері.
+title: Інтернет Коля
+path: internet-batky
+icon: mdi:shield-account
+type: sections
+max_columns: 3
+sections:
+  - type: grid
+    cards:
+      - type: heading
+        heading: Зараз
+        icon: mdi:account-clock
+      - type: markdown
+        content: |
+          {% set a = states.sensor.screen_time_status.attributes %}
+          ### {{ states('sensor.screen_time_status') }}
+          {% if a.cutoff %}Вимкнеться о **{{ a.cutoff }}** ({{ a.cutoff_reason }}){% endif %}
+          {% if a.pause_until %}Перерва до **{{ a.pause_until }}**{% endif %}
+
+          | | |
+          |:--|--:|
+          | Сьогодні ({{ a.day_type | lower }}) | {{ a.used_today }} з {{ a.limit_today }} |
+          | Залишилось сьогодні | **{{ a.remaining_today }}** |
+          | Часові рамки | {{ a.window }} |
+          | Встигає до кінця рамок | {{ '✅ так' if a.fits else '⚠️ ні, згорить ' ~ a.will_lose }} |
+          | Тиждень | {{ a.used_week }} з {{ a.weekly_cap }} |
+          | Резерв тижня | {{ a.reserve }} |
+          | Дитина додала цього тижня | {{ a.extras_used_week }} |
+      - type: tile
+        entity: switch.screen_time_force_block
+        name: Примусове блокування
+        features:
+          - type: toggle
+      - type: button
+        name: +30 хв
+        icon: mdi:plus-circle-outline
+        grid_options:
+          columns: 3
+          rows: 2
+        tap_action:
+          action: perform-action
+          perform_action: asus_parental.parent_bonus
+          data:
+            minutes: 30
+      - type: button
+        name: −30 хв
+        icon: mdi:minus-circle-outline
+        grid_options:
+          columns: 3
+          rows: 2
+        tap_action:
+          action: perform-action
+          perform_action: asus_parental.parent_bonus
+          data:
+            minutes: -30
+      - type: button
+        name: Кінець перерви
+        icon: mdi:coffee-off-outline
+        grid_options:
+          columns: 3
+          rows: 2
+        tap_action:
+          action: perform-action
+          perform_action: asus_parental.end_pause
+      - type: button
+        name: Тест попередж.
+        icon: mdi:bell-check-outline
+        grid_options:
+          columns: 3
+          rows: 2
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.screen_time_test_warning
+
+  - type: grid
+    cards:
+      - type: heading
+        heading: Часові рамки і ліміти
+        icon: mdi:tune
+      - type: entities
+        entities:
+          - type: section
+            label: Коли можна
+          - entity: time.screen_time_window_start
+            name: З
+          - entity: time.screen_time_window_end
+            name: До
+          - type: section
+            label: Будні
+          - entity: number.screen_time_weekday_limit
+            name: Ліміт на день
+          - type: section
+            label: Вихідні і канікули
+          - entity: number.screen_time_weekend_limit
+            name: Ліміт на день
+          - entity: number.screen_time_weekend_session
+            name: Макс. сесія підряд
+          - entity: number.screen_time_weekend_pause
+            name: Перерва після сесії
+          - entity: switch.screen_time_holiday_mode
+            name: Зараз канікули
+          - type: section
+            label: Тиждень
+          - entity: number.screen_time_weekly_cap
+            name: Тижневий ліміт
+
+      - type: heading
+        heading: Гаджети
+        icon: mdi:devices
+      - type: entities
+        entities:
+          - entity: select.screen_time_device_2866e336b4f7
+            name: PlayStation (Wi-Fi)
+          - entity: select.screen_time_device_2ccc44ab2cf0
+            name: PlayStation (кабель)
+          - entity: select.screen_time_device_124bf6e8f7ca
+            name: S25-FE
+          - entity: binary_sensor.screen_time_internet_open
+            name: Інтернет на гаджетах «за таймером»
+
+  - type: grid
+    cards:
+      - type: heading
+        heading: Статистика
+        icon: mdi:chart-bar
+      - type: markdown
+        content: |
+          {% set w = states.sensor.screen_time_week.attributes %}
+          | День | Норма | Використано | Залишок |
+          |:--|--:|--:|--:|
+          {%- for d in w.days %}
+          | {% if d.state == 'today' %}**▶ {{ d.name }} {{ d.date }}**{% else %}{{ d.name }} {{ d.date }}{% endif %} | {{ d.limit }}{% if d.extra %} +{{ d.extra }}{% endif %} | {{ d.used if d.state != 'future' else '—' }} | {% if d.state == 'past' %}{{ '💾 ' ~ d.saved if d.saved else '—' }}{% elif d.state == 'today' %}**{{ d.left }}**{% else %}{{ d.left }}{% endif %} |
+          {%- endfor %}
+
+          Використано {{ w.used }} з {{ w.cap }} · резерв {{ w.reserve }}
+      - type: statistics-graph
+        title: Використано за день (хв), 30 днів
+        entities:
+          - entity: sensor.screen_time_used_today
+            name: Хвилин за день
+        stat_types:
+          - max
+        period: day
+        days_to_show: 30
+        chart_type: bar
+      - type: history-graph
+        title: Коли був інтернет (2 доби)
+        hours_to_show: 48
+        entities:
+          - entity: binary_sensor.screen_time_internet_open
+            name: Інтернет
+          - entity: sensor.screen_time_status
+            name: Стан
+# visible:
+#   - user: <id адміністратора>  (Налаштування → Люди → Користувачі)

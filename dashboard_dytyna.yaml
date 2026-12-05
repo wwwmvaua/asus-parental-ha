@@ -1,70 +1,101 @@
-# Дашборд для дитини. Створіть новий дашборд → ⋮ → «Редактор коду (Raw)» → вставте все нижче.
-title: Мій інтернет
-views:
-  - title: Інтернет
-    path: internet
+# Секція для вкладки дитини (вигляд «Секції»).
+# Вкладка → ✏ → ⋮ → «Редактор коду» → вставте цю секцію першою в список `sections:`.
+type: grid
+cards:
+  - type: heading
+    heading: Мій інтернет
+    heading_style: title
     icon: mdi:controller
-    cards:
-      - type: markdown
-        content: >-
-          {% set s = 'sensor.screen_time_status' %}
-          ## {{ states(s) }}
 
-          {{ state_attr(s, 'day_type') }}
+  - type: markdown
+    content: |
+      {% set a = states.sensor.screen_time_status.attributes %}
+      {% set st = a.status %}
+      {% set kind = {'active':'success','idle':'info','forced_pause':'warning','outside_window':'warning','limit':'error','blocked':'error'}.get(st, 'info') %}
+      <ha-alert alert-type="{{ kind }}" title="{{ states('sensor.screen_time_status') }}">{% if st == 'active' and a.cutoff %}Вимкнеться о <b>{{ a.cutoff }}</b> (через {{ a.cutoff_in }}): {{ a.cutoff_reason }}{% elif a.pause_until %}Перерва до <b>{{ a.pause_until }}</b>{% elif st == 'outside_window' %}Інтернет можна {{ a.window }}{% elif st == 'blocked' %}Інтернет вимкнули батьки{% else %}{{ a.day_type }}{% endif %}</ha-alert>
 
-          ### Сьогодні залишилось: {{ state_attr(s, 'remaining_today') }}
+      # ⏳ {{ a.remaining_today }}
+      **залишилось сьогодні** · використано {{ a.used_today }} з {{ a.limit_today }}
 
-          Використано сьогодні: {{ state_attr(s, 'used_today') }}
+      🕙 **Часові рамки:** {{ a.window }}{% if a.in_window and a.window_left %} · до кінця {{ a.window_left }}{% endif %}
 
-          {% if states('sensor.screen_time_session_remaining') not in ['unknown', 'unavailable'] %}
-          До перерви: {{ state_attr('sensor.screen_time_session_remaining', 'text') }}
-          {% endif %}
+      {% if a.remaining_today_min == 0 -%}
+      На сьогодні все.{% if a.extra_available_min > 0 %} З резерву тижня можна додати {{ a.extra_available }}.{% endif %}
+      {%- elif not a.in_window -%}
+      🌙 Зараз поза рамками. Інтернет буде з **{{ a.window_start }}**.
+      {%- elif a.fits -%}
+      ✅ **Встигаєш** використати весь залишок до {{ a.window_end }}.
+      {%- else -%}
+      ⚠️ **Не встигнеш:** до {{ a.window_end }} вийде лише {{ a.usable_before_end }}, ще {{ a.will_lose }} згорить.
+      {%- endif %}
+      {% if a.session_remaining and st == 'active' %}
 
-          {% if state_attr(s, 'pause_until') %}
-          ⏸ Перерва до **{{ state_attr(s, 'pause_until') }}**
-          {% endif %}
+      ⏱ До обов'язкової перерви: {{ a.session_remaining }}
+      {% endif %}
 
-          ---
+  - type: button
+    name: Почати
+    icon: mdi:play-circle
+    icon_height: 56px
+    grid_options:
+      columns: 4
+      rows: 2
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.screen_time_start
+  - type: button
+    name: Пауза
+    icon: mdi:pause-circle
+    icon_height: 56px
+    grid_options:
+      columns: 4
+      rows: 2
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.screen_time_pause
+  - type: button
+    name: +30 хв
+    icon: mdi:timer-plus
+    icon_height: 56px
+    grid_options:
+      columns: 4
+      rows: 2
+    tap_action:
+      action: perform-action
+      perform_action: button.press
+      target:
+        entity_id: button.screen_time_extra
+      confirmation:
+        text: Додати 30 хв? Вони беруться з резерву тижня.
 
-          На тиждень залишилось: **{{ state_attr(s, 'remaining_week') }}**
+  - type: markdown
+    content: |
+      {% set w = states.sensor.screen_time_week.attributes %}
+      ### 📅 Тиждень: залишилось {{ w.remaining }} з {{ w.cap }}
 
-          Можна додати сьогодні: {{ state_attr(s, 'extra_available') }}
+      | День | Норма | Використано | Залишок |
+      |:--|--:|--:|--:|
+      {%- for d in w.days %}
+      | {% if d.state == 'today' %}**▶ {{ d.name }} {{ d.date }}**{% else %}{{ d.name }} {{ d.date }}{% endif %} | {{ d.limit }}{% if d.extra %} +{{ d.extra }}{% endif %} | {{ d.used if d.state != 'future' else '—' }} | {% if d.state == 'past' %}{{ '💾 ' ~ d.saved if d.saved else '—' }}{% elif d.state == 'today' %}**{{ d.left }}**{% else %}{{ d.left }}{% endif %} |
+      {%- endfor %}
 
-          Нічна заборона: {{ state_attr(s, 'night') }}
+      💾 зекономлено в інші дні → **резерв для «+30 хв»: {{ w.reserve }}**
 
-      - type: horizontal-stack
-        cards:
-          - type: button
-            name: Почати
-            icon: mdi:play-circle
-            icon_height: 64px
-            tap_action:
-              action: perform-action
-              perform_action: button.press
-              target:
-                entity_id: button.screen_time_start
-          - type: button
-            name: Пауза
-            icon: mdi:pause-circle
-            icon_height: 64px
-            tap_action:
-              action: perform-action
-              perform_action: button.press
-              target:
-                entity_id: button.screen_time_pause
-          - type: button
-            name: +30 хв
-            icon: mdi:timer-plus
-            icon_height: 64px
-            tap_action:
-              action: perform-action
-              perform_action: button.press
-              target:
-                entity_id: button.screen_time_extra
-              confirmation:
-                text: Додати 30 хв? Вони віднімуться від тижневого ліміту.
-
-      - type: entities
-        entities:
-          - entity: binary_sensor.screen_time_internet_open
-            name: ПК і приставка
+  - type: heading
+    heading: Попередження перед відключенням
+    heading_style: subtitle
+    icon: mdi:bell-ring-outline
+  - type: entities
+    entities:
+      - entity: switch.screen_time_warn_phone
+        name: На телефон
+      - entity: switch.screen_time_warn_light
+        name: Блимати світлом
+      - entity: number.screen_time_warn_first
+        name: Перше — за (хв)
+      - entity: number.screen_time_warn_second
+        name: Друге — за (хв)

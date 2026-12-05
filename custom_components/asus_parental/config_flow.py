@@ -1,4 +1,7 @@
-"""Config flow (router + child + devices) and options flow (all rules)."""
+"""Config flow (router + child + devices) and options flow (rarely changed settings).
+
+Time window, limits, holidays switch, warnings and per-device modes live on the
+dashboard as number/time/switch/select entities."""
 
 from __future__ import annotations
 
@@ -10,7 +13,8 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
-    BooleanSelector,
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -20,33 +24,26 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
-    TimeSelector,
 )
 
 from .const import (
     CONF_CHILD_NAME,
     CONF_DEVICES,
     CONF_EXTRA_STEP,
-    CONF_HOLIDAY_MODE,
     CONF_HOLIDAYS,
-    CONF_NIGHT_END,
-    CONF_NIGHT_START,
     CONF_NOTIFY_CHILD,
     CONF_NOTIFY_PARENT,
-    CONF_WARN_MINUTES,
-    CONF_WEEKDAY_LIMIT,
+    CONF_WARN_LIGHT,
     CONF_WEEKDAY_PAUSE,
     CONF_WEEKDAY_SESSION,
-    CONF_WEEKEND_LIMIT,
-    CONF_WEEKEND_PAUSE,
-    CONF_WEEKEND_SESSION,
-    CONF_WEEKLY_CAP,
     DEFAULT_OPTIONS,
     DEFAULT_PORT,
     DEFAULT_USERNAME,
     DOMAIN,
 )
 from .router import AsusParentalRouter, ParentalState, RouterError
+
+OPTIONAL_TEXT = (CONF_NOTIFY_CHILD, CONF_NOTIFY_PARENT, CONF_WARN_LIGHT, CONF_HOLIDAYS)
 
 
 def _minutes(max_value: int) -> NumberSelector:
@@ -74,28 +71,23 @@ def _basic_schema(state: ParentalState | None) -> vol.Schema:
     )
 
 
-def _rules_schema(state: ParentalState | None) -> vol.Schema:
-    return _basic_schema(state).extend(
+def _options_schema() -> vol.Schema:
+    return vol.Schema(
         {
-            vol.Required(CONF_WEEKDAY_LIMIT): _minutes(1440),
+            vol.Required(CONF_CHILD_NAME): TextSelector(),
+            vol.Optional(CONF_NOTIFY_CHILD): TextSelector(),
+            vol.Optional(CONF_NOTIFY_PARENT): TextSelector(),
+            vol.Optional(CONF_WARN_LIGHT): EntitySelector(EntitySelectorConfig(domain=["switch", "light"])),
             vol.Required(CONF_WEEKDAY_SESSION): _minutes(1440),
             vol.Required(CONF_WEEKDAY_PAUSE): _minutes(600),
-            vol.Required(CONF_WEEKEND_LIMIT): _minutes(1440),
-            vol.Required(CONF_WEEKEND_SESSION): _minutes(1440),
-            vol.Required(CONF_WEEKEND_PAUSE): _minutes(600),
-            vol.Required(CONF_WEEKLY_CAP): _minutes(10080),
             vol.Required(CONF_EXTRA_STEP): _minutes(240),
-            vol.Required(CONF_WARN_MINUTES): _minutes(120),
-            vol.Required(CONF_NIGHT_START): TimeSelector(),
-            vol.Required(CONF_NIGHT_END): TimeSelector(),
-            vol.Required(CONF_HOLIDAY_MODE): BooleanSelector(),
             vol.Optional(CONF_HOLIDAYS): TextSelector(TextSelectorConfig(multiline=True)),
         }
     )
 
 
-def _clean(user_input: dict[str, Any]) -> dict[str, Any]:
-    out = {**DEFAULT_OPTIONS, **user_input}
+def _clean(user_input: dict[str, Any], base: dict[str, Any] | None = None) -> dict[str, Any]:
+    out = {**DEFAULT_OPTIONS, **(base or {}), **user_input}
     for k, v in out.items():
         if isinstance(v, float) and v.is_integer():
             out[k] = int(v)
@@ -159,12 +151,10 @@ class AsusParentalConfigFlow(ConfigFlow, domain=DOMAIN):
 class AsusParentalOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(data=_clean(user_input))
-        entry = self.config_entry
-        state = None
-        rd = getattr(entry, "runtime_data", None)
-        if rd is not None:
-            state = rd.coordinator.data
-        current = {**DEFAULT_OPTIONS, **entry.options}
-        schema = self.add_suggested_values_to_schema(_rules_schema(state), current)
+            # Empty optional fields are missing from user_input: clear them explicitly.
+            # Keys that are not on the form (devices, legacy seeds) are kept.
+            cleared = {k: "" for k in OPTIONAL_TEXT}
+            return self.async_create_entry(data=_clean({**cleared, **user_input}, dict(self.config_entry.options)))
+        current = {**DEFAULT_OPTIONS, **self.config_entry.options}
+        schema = self.add_suggested_values_to_schema(_options_schema(), current)
         return self.async_show_form(step_id="init", data_schema=schema)
