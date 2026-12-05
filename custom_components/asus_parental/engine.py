@@ -66,7 +66,7 @@ MAX_TICK_GAP = 60  # never count more than this per tick (protects against HA fr
 ENFORCE_RETRY = 20  # seconds between router re-sync attempts
 SAVE_EVERY = 60
 REARM_MARGIN = 90  # a warning fires again once the cut-off moved this far past its level
-BLINK_TIMES = 3
+BLINK_TIMES = 1
 BLINK_DELAY = 0.8  # seconds between relay toggles
 
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")

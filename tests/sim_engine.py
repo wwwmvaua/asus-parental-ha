@@ -241,11 +241,11 @@ async def main():
     check(not hass.toggles(), "no warning before 30 min left")
     await tick_minutes(e, hass, 1.25)
     check(len(hass.notes()) == 1 and "вимкнеться через 30 хв" in hass.notes()[0][2]["message"], "30-min warning to phone")
-    check(len(hass.toggles()) == 6 and hass.light == "on", "light blinked 3× and restored to on")
+    check(len(hass.toggles()) == 2 and hass.light == "on", "light blinked once and restored to on")
 
     await tick_minutes(e, hass, 20)
     check(len(hass.notes()) == 2 and "вимкнеться через 10 хв" in hass.notes()[1][2]["message"], "10-min warning to phone")
-    check(len(hass.toggles()) == 12, "light blinked 3× again")
+    check(len(hass.toggles()) == 4, "light blinked once again")
 
     await tick_minutes(e, hass, 10)
     check(not e.c.active and blocked(st, PS), "13:00 limit reached → blocked")
