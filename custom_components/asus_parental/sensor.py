@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
@@ -92,6 +93,21 @@ class StatusSensor(EngineEntity, SensorEntity):
             "cutoff_in": fmt(e.seconds_to_cutoff(now)) if cutoff else None,
             "cutoff_reason": e.cutoff_reason(now) or None,
             "force_block": e.s.force_block,
+            # the day's break (weekends/holidays)
+            "has_break_rule": bool(e.rules().session),
+            "break_length": fmt(e.rules().pause * 60),
+            "break_done": e.c.break_done,
+            "break_window_open": e.break_window_open(),
+            "break_window_at": (
+                (now + timedelta(seconds=e.break_window_in())).strftime("%H:%M")
+                if e.c.active and e.break_window_in() else None
+            ),
+            "break_pending": bool(e.c.pause_started and e.c.pause_counts and not e.c.active),
+            "break_ends": (
+                dt_util.as_local(dt_util.utc_from_timestamp(e.c.pause_started + e.rules().pause * 60)).strftime("%H:%M")
+                if e.c.pause_started and e.c.pause_counts and not e.c.active else None
+            ),
+            "extra_used_today": e.c.extra_used_today,
         }
 
 

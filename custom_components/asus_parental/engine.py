@@ -133,6 +133,7 @@ class Settings:
     warn_light: bool = True
     warn_first: int = 30
     warn_second: int = 10
+    break_early: int = 30  # the day's break may start this many minutes early
     device_modes: dict[str, str] = field(default_factory=dict)  # MAC upper -> DEV_*
 
 
@@ -148,8 +149,13 @@ class Counters:
     days_used: dict[str, float] = field(default_factory=dict)  # ISO date -> seconds
     days_extra: dict[str, float] = field(default_factory=dict)
     session_used: float = 0.0  # continuous session counter
+    session_extra: float = 0.0  # extra time added before the day's break: moves the break later
     pause_started: float | None = None  # epoch seconds
+    pause_counts: bool = False  # current pause began inside the early-break window
     forced_pause_until: float | None = None  # epoch seconds
+    break_done: bool = False  # the day's break is taken: no more session limit today
+    extra_used_today: bool = False  # the child's +30 is allowed once a day
+    break_hint_sent: bool = False  # "you may take the break now" already sent today
     active: bool = False
     warned_levels: list[int] = field(default_factory=list)
 
@@ -310,11 +316,31 @@ class ScreenTimeEngine:
     def remaining_today(self) -> float:
         return max(0.0, min(self.daily_remaining(), self.weekly_remaining()))
 
-    def session_remaining(self) -> float | None:
+    def session_limit(self) -> float | None:
+        """Continuous play allowed before the day's break (seconds); None = no limit
+        (no session rule today, or the day's break is already taken)."""
         r = self.rules()
-        if not r.session:
+        if not r.session or self.c.break_done:
             return None
-        return max(0.0, min(r.session * 60 - self.c.session_used, self.remaining_today()))
+        return r.session * 60 + self.c.session_extra
+
+    def session_remaining(self) -> float | None:
+        lim = self.session_limit()
+        if lim is None:
+            return None
+        return max(0.0, min(lim - self.c.session_used, self.remaining_today()))
+
+    def break_window_open(self) -> bool:
+        """A pause started now (and lasting the full break) counts as the day's break."""
+        lim = self.session_limit()
+        return lim is not None and self.c.session_used >= lim - self.s.break_early * 60
+
+    def break_window_in(self) -> float | None:
+        """Seconds of play left until the early-break window opens (None = n/a)."""
+        lim = self.session_limit()
+        if lim is None:
+            return None
+        return max(0.0, lim - self.s.break_early * 60 - self.c.session_used)
 
     def planned_future(self, today: date | None = None) -> float:
         """Normal daily limits of the days left in this week after today (seconds)."""
@@ -326,7 +352,9 @@ class ScreenTimeEngine:
         return max(0.0, self.weekly_remaining() - max(0.0, self.daily_remaining()) - self.planned_future())
 
     def extra_available(self) -> float:
-        """How much the +N button can give now (only from the weekly reserve)."""
+        """How much the +N button can give now (once a day, only from the weekly reserve)."""
+        if self.c.extra_used_today:
+            return 0.0
         return min(float(self.opts[CONF_EXTRA_STEP]) * 60, self.reserve())
 
     def forced_pause_until(self) -> datetime | None:
@@ -373,26 +401,30 @@ class ScreenTimeEngine:
         win = self.window_left(now)
         t = win if win is not None else rem
         r = self.rules()
-        if not r.session:
+        lim = self.session_limit()
+        if lim is None:
             return min(rem, t)
 
+        # After the day's break there is no session limit any more.
+        unlimited = float("inf")
         ts = time.time()
-        full = r.session * 60
         until = self.c.forced_pause_until
         if until and until > ts:
             t -= until - ts
-            sess = full
+            sess = unlimited
         else:
-            sess = full - self.c.session_used
+            sess = lim - self.c.session_used
             if not self.c.active and self.c.pause_started:
                 rested = ts - self.c.pause_started
                 if rested >= r.pause * 60:
-                    sess = full
+                    # full break done: counts as the day's break only if begun in the window
+                    sess = unlimited if self.c.pause_counts else r.session * 60
                 elif sess <= 0:
                     t -= r.pause * 60 - rested
-                    sess = full
+                    sess = unlimited
             elif sess <= 0:
-                sess = full
+                t -= r.pause * 60
+                sess = unlimited
 
         usable = 0.0
         while t > 0 and rem > 0:
@@ -403,7 +435,7 @@ class ScreenTimeEngine:
             if rem <= 0 or t <= 0:
                 break
             t -= r.pause * 60
-            sess = full
+            sess = unlimited
         return max(0.0, usable)
 
     def fits(self, now: datetime) -> bool:
@@ -482,10 +514,16 @@ class ScreenTimeEngine:
 
         r = self.rules()
         ts = time.time()
-        if r.session and self.c.pause_started:
+        lim = self.session_limit()
+        if lim is not None and self.c.pause_started:
             if ts - self.c.pause_started >= r.pause * 60:
-                self.c.session_used = 0.0  # long enough break → fresh session
-            elif self.c.session_used >= r.session * 60:
+                if self.c.pause_counts:
+                    self._finish_break()  # full break begun in the window = the day's break
+                else:
+                    # full break, but too early: just a fresh session, break still owed
+                    self.c.session_used = 0.0
+                    self.c.session_extra = 0.0
+            elif self.c.session_used >= lim:
                 self.c.forced_pause_until = self.c.pause_started + r.pause * 60
                 raise HomeAssistantError(
                     f"Перерва до {dt_util.as_local(self.forced_pause_until()):%H:%M}"
@@ -507,14 +545,19 @@ class ScreenTimeEngine:
 
     async def async_add_extra(self) -> None:
         self._rollover(dt_util.now())
+        if self.c.extra_used_today:
+            raise HomeAssistantError("Додатковий час можна взяти лише раз на день")
         grant = self.extra_available()
         if grant < 60:
             raise HomeAssistantError(
                 "Резерву на тиждень немає: додатковий час буде, коли в інші дні "
                 "використаєш менше норми"
             )
+        self.c.extra_used_today = True
         self._add_day_extra(grant)
         self.c.week_extras += grant
+        if self.session_limit() is not None:
+            self.c.session_extra += grant  # before the day's break: the break moves later
         self._send(
             CONF_NOTIFY_PARENT,
             "Додатковий час",
@@ -528,11 +571,13 @@ class ScreenTimeEngine:
         self._rollover(dt_util.now())
         self._add_day_extra(minutes * 60)
         self.c.week_bonus += minutes * 60
+        if minutes > 0 and self.session_limit() is not None:
+            self.c.session_extra += minutes * 60
         await self._after_change()
 
     async def async_end_pause(self) -> None:
-        self.c.forced_pause_until = None
-        self.c.session_used = 0.0
+        """Parent ends the break early: it counts as the day's break."""
+        self._finish_break()
         await self._after_change()
 
     async def async_test_warning(self) -> None:
@@ -549,12 +594,21 @@ class ScreenTimeEngine:
         self._accumulate()
         self.c.active = False
         self.c.pause_started = ts
+        self.c.pause_counts = self.break_window_open()
         self._last_mono = None
+
+    def _finish_break(self) -> None:
+        """The day's break is taken: no session limit for the rest of the day."""
+        self.c.forced_pause_until = None
+        self.c.session_used = 0.0
+        self.c.session_extra = 0.0
+        self.c.pause_counts = False
+        if self.rules().session:
+            self.c.break_done = True
 
     def _clear_finished_pause(self) -> None:
         if self.c.forced_pause_until and self.c.forced_pause_until <= time.time():
-            self.c.forced_pause_until = None
-            self.c.session_used = 0.0
+            self._finish_break()
 
     def _accumulate(self) -> None:
         if not self.c.active or self._last_mono is None:
@@ -578,9 +632,13 @@ class ScreenTimeEngine:
             self.c.days_extra = {}
         if self.c.day != today.isoformat():
             self.c.day = today.isoformat()
-            self.c.day_used = self.c.day_extra = self.c.session_used = 0.0
+            self.c.day_used = self.c.day_extra = self.c.session_used = self.c.session_extra = 0.0
             self.c.forced_pause_until = None
             self.c.pause_started = None
+            self.c.pause_counts = False
+            self.c.break_done = False
+            self.c.extra_used_today = False
+            self.c.break_hint_sent = False
             self.c.warned_levels = []
 
     def _warn_levels(self) -> list[int]:
@@ -658,19 +716,24 @@ class ScreenTimeEngine:
                 self._send(CONF_NOTIFY_CHILD, "Час вичерпано", msg)
                 self._send(CONF_NOTIFY_PARENT, "Час вичерпано",
                            f"{self.child_name}: денний ліміт вичерпано.")
-            elif r.session and self.c.session_used >= r.session * 60:
+            elif (lim := self.session_limit()) is not None and self.c.session_used >= lim:
                 self._stop(ts)
                 self.c.forced_pause_until = ts + r.pause * 60
                 until = dt_util.as_local(dt_util.utc_from_timestamp(self.c.forced_pause_until))
                 self._send(CONF_NOTIFY_CHILD, "Перерва",
-                           f"Сесію завершено. Наступна — після {until:%H:%M}.")
+                           f"Час на перерву. Після {until:%H:%M} решту дня можна грати без перерв.")
             else:
+                if self.break_window_open() and not self.c.break_hint_sent:
+                    self.c.break_hint_sent = True
+                    self._send(CONF_NOTIFY_CHILD, "Можна на перерву",
+                               f"Якщо зараз натиснеш «Пауза» і відпочинеш {fmt(r.pause * 60)}, "
+                               "перерву зараховано, і далі гратимеш без перерв.")
                 self._check_warnings(now)
         elif self.c.forced_pause_until and self.c.forced_pause_until <= ts:
             self._clear_finished_pause()
             if self.in_window(now) and self.remaining_today() > 0 and not self.s.force_block:
                 self._send(CONF_NOTIFY_CHILD, "Перерва закінчилась",
-                           f"Можна продовжувати. Сьогодні лишилось {fmt(self.remaining_today())}.")
+                           f"Можна продовжувати без перерв. Сьогодні лишилось {fmt(self.remaining_today())}.")
 
         await self._enforce()
         if ts - self._last_save >= SAVE_EVERY:

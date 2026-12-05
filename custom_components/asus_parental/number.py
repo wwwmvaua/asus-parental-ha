@@ -50,6 +50,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             SettingNumber(engine, entry, "weekend_limit", "Вихідні: ліміт на день", "mdi:calendar-weekend", 1440),
             SettingNumber(engine, entry, "weekend_session", "Вихідні: макс. сесія підряд", "mdi:timer-play-outline", 1440),
             SettingNumber(engine, entry, "weekend_pause", "Вихідні: перерва після сесії", "mdi:coffee-outline", 600),
+            SettingNumber(engine, entry, "break_early", "Вихідні: перерву можна почати раніше на",
+                          "mdi:coffee-to-go-outline", 120),
             SettingNumber(engine, entry, "weekly_cap", "Тижневий ліміт", "mdi:calendar-week", 10080),
             WarnNumber(engine, entry, "warn_first", "Перше попередження за", "mdi:bell-ring-outline", 120),
             WarnNumber(engine, entry, "warn_second", "Друге попередження за", "mdi:bell-alert-outline", 60),

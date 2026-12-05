@@ -28,6 +28,10 @@ sections:
           | Тиждень | {{ a.used_week }} з {{ a.weekly_cap }} |
           | Резерв тижня | {{ a.reserve }} |
           | Дитина додала цього тижня | {{ a.extras_used_week }} |
+          | «+30 хв» сьогодні | {{ 'вже взято' if a.extra_used_today else 'ще ні' }} |
+          {%- if a.has_break_rule %}
+          | Перерва сьогодні | {{ '✅ зроблено' if a.break_done else ('йде до ' ~ a.break_ends if a.break_pending else 'ще ні') }} |
+          {%- endif %}
       - type: tile
         entity: switch.screen_time_force_block
         name: Примусове блокування
@@ -103,6 +107,8 @@ sections:
             name: Макс. сесія підряд
           - entity: number.screen_time_weekend_pause
             name: Перерва після сесії
+          - entity: number.screen_time_break_early
+            name: Перерву можна почати раніше на
           - entity: switch.screen_time_holiday_mode
             name: Зараз канікули
           - type: section

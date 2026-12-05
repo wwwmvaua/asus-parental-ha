@@ -28,9 +28,24 @@ cards:
       {%- else -%}
       ⚠️ **Не встигнеш:** до {{ a.window_end }} вийде лише {{ a.usable_before_end }}, ще {{ a.will_lose }} згорить.
       {%- endif %}
-      {% if a.session_remaining and st == 'active' %}
+      {% if a.has_break_rule -%}
+      {%- if a.break_done %}
 
-      ⏱ До обов'язкової перерви: {{ a.session_remaining }}
+      ☕ Перерву зроблено — далі граєш без перерв.
+      {%- elif a.break_pending %}
+
+      ☕ Перерва зараховується: відпочинь до **{{ a.break_ends }}**, далі без перерв.
+      {%- elif st == 'active' and a.break_window_open %}
+
+      ☕ **Можна йти на перерву:** натисни «Пауза» і відпочинь {{ a.break_length }}, далі без перерв. Обов'язкова — через {{ a.session_remaining }}.
+      {%- elif st == 'active' %}
+
+      ⏱ До обов'язкової перерви: {{ a.session_remaining }}{% if a.break_window_at %} · піти можна вже з {{ a.break_window_at }}{% endif %}
+      {%- endif %}
+      {%- endif %}
+      {% if a.extra_used_today %}
+
+      ➕ Додаткові 30 хв сьогодні вже взято.
       {% endif %}
 
   - type: button
@@ -70,7 +85,7 @@ cards:
       target:
         entity_id: button.screen_time_extra
       confirmation:
-        text: Додати 30 хв? Вони беруться з резерву тижня.
+        text: Додати 30 хв? Можна лише раз на день, вони беруться з резерву тижня.
 
   - type: markdown
     content: |
